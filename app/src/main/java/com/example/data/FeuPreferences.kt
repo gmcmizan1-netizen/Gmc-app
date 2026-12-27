@@ -15,7 +15,9 @@ data class FeuSettings(
     val idleSleepSeconds: Int = 18,
     val overlaySizeDp: Int = 92,
     val overlayEnabled: Boolean = false,
-    val alwaysListening: Boolean = false
+    val alwaysListening: Boolean = false,
+    val hapticEnabled: Boolean = true,
+    val aiModeName: String = "COMPANION"
 )
 
 class FeuPreferences(context: Context) {
@@ -37,7 +39,9 @@ class FeuPreferences(context: Context) {
         idleSleepSeconds = prefs.getInt(KEY_IDLE_SLEEP, 18).coerceIn(8, 60),
         overlaySizeDp = prefs.getInt(KEY_OVERLAY_SIZE, 92).coerceIn(68, 132),
         overlayEnabled = prefs.getBoolean(KEY_OVERLAY_ENABLED, false),
-        alwaysListening = prefs.getBoolean(KEY_ALWAYS_LISTENING, false)
+        alwaysListening = prefs.getBoolean(KEY_ALWAYS_LISTENING, false),
+        hapticEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
+        aiModeName = prefs.getString(KEY_AI_MODE, "COMPANION") ?: "COMPANION"
     )
 
     fun save(settings: FeuSettings) {
@@ -54,6 +58,8 @@ class FeuPreferences(context: Context) {
             .putInt(KEY_OVERLAY_SIZE, settings.overlaySizeDp)
             .putBoolean(KEY_OVERLAY_ENABLED, settings.overlayEnabled)
             .putBoolean(KEY_ALWAYS_LISTENING, settings.alwaysListening)
+            .putBoolean(KEY_HAPTIC_ENABLED, settings.hapticEnabled)
+            .putString(KEY_AI_MODE, settings.aiModeName)
             .apply()
     }
 
@@ -82,5 +88,7 @@ class FeuPreferences(context: Context) {
         private const val KEY_OVERLAY_SIZE = "overlay_size"
         private const val KEY_OVERLAY_ENABLED = "overlay_enabled"
         private const val KEY_ALWAYS_LISTENING = "always_listening"
+        private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
+        private const val KEY_AI_MODE = "ai_mode_name"
     }
 }

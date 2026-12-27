@@ -31,6 +31,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -398,14 +403,16 @@ fun MiniWaveformBars(
 fun FeuSpeechBubble(
     text: String,
     sourceBadge: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCopy: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
         shape = RoundedCornerShape(18.dp),
         tonalElevation = 6.dp,
         modifier = modifier
-            .widthIn(max = 310.dp)
+            .widthIn(max = 330.dp)
             .border(
                 width = 1.dp,
                 brush = Brush.horizontalGradient(
@@ -414,39 +421,77 @@ fun FeuSpeechBubble(
                 shape = RoundedCornerShape(18.dp)
             )
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 10.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.widthIn(min = 210.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (sourceBadge) {
-                                "AI" -> MangoAmber
-                                "OFFLINE" -> MintGlow
-                                else -> ElectricCyan
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (sourceBadge) {
+                                    "AI" -> MangoAmber
+                                    "OFFLINE" -> MintGlow
+                                    else -> ElectricCyan
+                                }
+                            )
+                    )
+                    Text(
+                        text = when (sourceBadge) {
+                            "AI" -> "ফেউ এআই • বাংলা পুরুষ কণ্ঠ"
+                            "OFFLINE" -> "অফলাইন কন্ট্রোল • ফেউ"
+                            else -> "ফেউ বলছে"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (onCopy != null || onShare != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onCopy != null) {
+                            IconButton(
+                                onClick = onCopy,
+                                modifier = Modifier.testTag("copy_reply_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ContentCopy,
+                                    contentDescription = stringResource(R.string.cd_copy_reply),
+                                    tint = ElectricCyan,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
-                        )
-                )
-                Text(
-                    text = when (sourceBadge) {
-                        "AI" -> "ফেউ এআই • বাংলা পুরুষ কণ্ঠ"
-                        "OFFLINE" -> "অফলাইন কন্ট্রোল • ফেউ"
-                        else -> "ফেউ বলছে"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                        }
+                        if (onShare != null) {
+                            IconButton(
+                                onClick = onShare,
+                                modifier = Modifier.testTag("share_reply_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = stringResource(R.string.cd_share_reply),
+                                    tint = MintGlow,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Start
+                textAlign = TextAlign.Start,
+                modifier = Modifier.padding(end = 8.dp)
             )
         }
     }

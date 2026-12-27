@@ -23,9 +23,13 @@ import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
@@ -58,6 +62,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.FeuSettings
+import com.example.model.DeviceTelemetry
 import com.example.model.PermissionStatus
 import com.example.model.TtsVoiceOption
 import com.example.system.FeuDeviceController
@@ -72,6 +77,8 @@ import com.example.ui.theme.MintGlow
 fun SettingsScreen(
     settings: FeuSettings,
     permissions: PermissionStatus,
+    telemetry: DeviceTelemetry = DeviceTelemetry(),
+    sosActive: Boolean = false,
     bengaliVoices: List<TtsVoiceOption>,
     selectedVoiceLabel: String,
     overlayRunning: Boolean,
@@ -84,7 +91,10 @@ fun SettingsScreen(
     onUpdateSettings: ((FeuSettings) -> FeuSettings) -> Unit,
     onTestVoice: () -> Unit,
     onToggleOverlay: (Boolean) -> Unit,
-    onToggleWakeWord: (Boolean) -> Unit
+    onToggleWakeWord: (Boolean) -> Unit,
+    onToggleSos: () -> Unit = {},
+    onRefreshTelemetry: () -> Unit = {},
+    onExportCommands: () -> Unit = {}
 ) {
     var wakeWordInput by remember(settings.wakeWord) { mutableStateOf(settings.wakeWord) }
 
@@ -248,6 +258,12 @@ fun SettingsScreen(
                     checked = settings.autoSpeakReplies,
                     onCheckedChange = { checked -> onUpdateSettings { it.copy(autoSpeakReplies = checked) } }
                 )
+                ToggleRow(
+                    title = "হ্যাপটিক ভাইব্রেশন",
+                    subtitle = "বাটন ও ভয়েস অ্যাকশনে হালকা কম্পন দিবে",
+                    checked = settings.hapticEnabled,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(hapticEnabled = checked) } }
+                )
             }
         }
 
@@ -344,6 +360,81 @@ fun SettingsScreen(
                     granted = bengaliVoices.any { it.isOffline },
                     icon = Icons.Filled.DownloadForOffline,
                     onClick = onOpenOfflineVoicePack
+                )
+            }
+        }
+
+        // 5. Free Utilities, Diagnostics & Command Backup Card
+        item {
+            SettingsCard(title = "ফোন ডায়াগনস্টিক ও ফ্রি টুলস", icon = Icons.Filled.Memory) {
+                val battStr = if (telemetry.batteryPercent >= 0) {
+                    "${FeuDeviceController.toBengaliDigits(telemetry.batteryPercent.toString())}%"
+                } else {
+                    "—"
+                }
+                val tempStr = FeuDeviceController.toBengaliDigits(
+                    String.format(java.util.Locale.US, "%.1f", telemetry.batteryTempC)
+                )
+                val storStr = FeuDeviceController.toBengaliDigits(
+                    String.format(java.util.Locale.US, "%.1f", telemetry.freeStorageGb)
+                )
+                val ramStr = FeuDeviceController.toBengaliDigits(telemetry.availableRamMb.toString())
+
+                Text(
+                    text = "ব্যাটারি: $battStr ($tempStr°C) • ফ্রি স্টোরেজ: $storStr জিবি • ফ্রি র‍্যাম: $ramStr এমবি • ${telemetry.networkLabelBn}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ElectricCyan
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onRefreshTelemetry,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanContainer,
+                            contentColor = ElectricCyan
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("রিফ্রেশ")
+                    }
+                    Button(
+                        onClick = onToggleSos,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (sosActive) MangoAmber else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (sosActive) Color(0xFF281800) else MangoAmber
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.FlashlightOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (sosActive) "SOS বন্ধ" else "SOS ফ্ল্যাশ")
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onExportCommands,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MintContainer,
+                        contentColor = MintGlow
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_export_commands")
+                ) {
+                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("কাস্টম কমান্ড ব্যাকআপ শেয়ার করুন (ফ্রি)")
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "সব ফিচার সম্পূর্ণ ফ্রি: মাল্টি-টার্ন এআই মোড, বাংলা অফলাইন ক্যালকুলেটর, মিডিয়া প্লে/পজ, ক্লিপবোর্ড পড়া, ম্যাপ/গুগল সার্চ, সকালের আপডেট, রাতের মোড, ও স্ক্রিন লক।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -22,4 +22,10 @@
     <string name="cd_open_app">অ্যাপ খুলুন</string>
     <string name="cd_stop_speaking">কথা থামান</string>
     <string name="cd_clear_history">ইতিহাস পরিষ্কার করুন</string>
+    <string name="cd_copy_reply">উত্তর কপি করুন</string>
+    <string name="cd_share_reply">উত্তর শেয়ার করুন</string>
+    <string name="cd_refresh_telemetry">ফোনের অবস্থা রিফ্রেশ করুন</string>
+    <string name="cd_export_commands">কমান্ড ব্যাকআপ শেয়ার করুন</string>
+    <string name="cd_pick_image">ছবি বিশ্লেষণের জন্য ছবি বেছে নিন</string>
+    <string name="cd_clear_image">নির্বাচিত ছবি সরান</string>
 </resources>

@@ -255,6 +255,177 @@ class FeuCommandEngine(private val device: FeuDeviceController) {
                 behaviorHint = FeuBehavior.WALKING
             )
         }
+        if (containsAny(lower, "কুইক সেটিংস", "quick settings", "কন্ট্রোল প্যানেল")) {
+            val ok = device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = if (ok) "কুইক সেটিংস প্যানেল খুলে দিলাম বস!" else "এটার জন্য সেটিংস থেকে ফেউ অ্যাক্সেসিবিলিটি চালু করুন বস।",
+                actionLabel = "কুইক সেটিংস",
+                behaviorHint = FeuBehavior.PEEKING
+            )
+        }
+        if (containsAny(lower, "স্ক্রিন লক", "ফোন লক", "lock screen")) {
+            val ok = device.performLockScreen()
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = if (ok) "ফোন লক করে দিলাম বস! গুড বাই!" else "স্ক্রিন লক করতে অ্যাক্সেসিবিলিটি চালু করুন বস।",
+                actionLabel = "লক",
+                behaviorHint = FeuBehavior.SLEEPING
+            )
+        }
+        if (containsAny(lower, "পাওয়ার মেনু", "power menu")) {
+            val ok = device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = if (ok) "পাওয়ার মেনু খুলে দিলাম বস।" else "পাওয়ার মেনু খুলতে অ্যাক্সেসিবিলিটি চালু করুন বস।",
+                actionLabel = "পাওয়ার",
+                behaviorHint = FeuBehavior.REACTING
+            )
+        }
+
+        // 10b. Media Controls (100% free, no special permission required)
+        if (containsAny(lower, "পরের গান", "next song", "next track", "নেক্সট")) {
+            device.sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "পরের গান চালিয়ে দিলাম বস!",
+                actionLabel = "পরের গান",
+                behaviorHint = FeuBehavior.REACTING
+            )
+        }
+        if (containsAny(lower, "আগের গান", "previous song", "prev track")) {
+            device.sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "আগের গানে ফিরে গেলাম বস!",
+                actionLabel = "আগের গান",
+                behaviorHint = FeuBehavior.REACTING
+            )
+        }
+        if (containsAny(lower, "গান প্লে", "গান থামা", "পজ করো", "প্লে করো", "play music", "pause music", "মিউজিক প্লে", "মিউজিক থামা")) {
+            device.sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "মিডিয়া প্লে বা পজ করে দিলাম বস!",
+                actionLabel = "মিডিয়া",
+                behaviorHint = FeuBehavior.REACTING
+            )
+        }
+
+        // 10c. Device Health, Storage, RAM, Network, Temp
+        if (containsAny(lower, "ফোনের অবস্থা", "স্টোরেজ", "র‍্যাম", "রম কত", "মেমোরি কত", "তাপমাত্রা", "নেটওয়ার্ক চেক", "device status", "storage", "ram")) {
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = device.getDeviceHealthBn(),
+                actionLabel = "স্ট্যাটাস",
+                behaviorHint = FeuBehavior.TALKING
+            )
+        }
+
+        // 10d. Clipboard Read
+        if (containsAny(lower, "ক্লিপবোর্ড", "clipboard", "কি কপি", "কপি করা লেখা")) {
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = device.readClipboardBn(),
+                actionLabel = "ক্লিপবোর্ড",
+                behaviorHint = FeuBehavior.PEEKING
+            )
+        }
+
+        // 10e. Morning Brief & Night Mode Routines
+        if (containsAny(lower, "সকালের আপডেট", "আজকের আপডেট", "মর্নিং ব্রিফ", "morning brief")) {
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = device.getMorningBriefBn(),
+                actionLabel = "আপডেট",
+                behaviorHint = FeuBehavior.REACTING
+            )
+        }
+        if (containsAny(lower, "রাতের মোড", "নাইট মোড", "night mode")) {
+            device.setBrightnessPercent(18)
+            device.setVolumePercent(15)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "রাতের মোড চালু! ব্রাইটনেস আর সাউন্ড কমিয়ে দিলাম, এখন আরামে ঘুম যান বস।",
+                actionLabel = "রাতের মোড",
+                behaviorHint = FeuBehavior.SLEEPING
+            )
+        }
+
+        // 10f. Extra Free System Settings Panels
+        if (containsAny(lower, "হটস্পট", "hotspot", "টেদারিং")) {
+            device.openHotspotSettings()
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "হটস্পট ও নেটওয়ার্ক সেটিংস খুলে দিলাম বস!",
+                actionLabel = "হটস্পট",
+                behaviorHint = FeuBehavior.ENTERING_APP
+            )
+        }
+        if (containsAny(lower, "ব্যাটারি সেভার", "battery saver", "পাওয়ার সেভিং")) {
+            device.openBatterySaverSettings()
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "ব্যাটারি সেভার সেটিংস খুলে দিলাম বস।",
+                actionLabel = "ব্যাটারি সেভার",
+                behaviorHint = FeuBehavior.ENTERING_APP
+            )
+        }
+        if (containsAny(lower, "স্টোরেজ সেটিংস", "storage settings")) {
+            device.openStorageSettings()
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "স্টোরেজ সেটিংস খুলে দিলাম বস।",
+                actionLabel = "স্টোরেজ",
+                behaviorHint = FeuBehavior.ENTERING_APP
+            )
+        }
+        if (containsAny(lower, "এসএমএস পাঠা", "মেসেজ পাঠা", "send sms")) {
+            device.openSmsComposer()
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "মেসেজ লেখার স্ক্রিন খুলে দিলাম বস!",
+                actionLabel = "এসএমএস",
+                behaviorHint = FeuBehavior.ENTERING_APP
+            )
+        }
+        if (containsAny(lower, "ম্যাপে", "রাস্তা দেখা", "google map")) {
+            val query = text
+                .replace(Regex("ম্যাপে|ম্যাপ|রাস্তা দেখাও|খোঁজো|সার্চ করো|google map|map", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .ifBlank { "Dhaka" }
+            device.searchMaps(query)
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = "ম্যাপে $query খুঁজে দিচ্ছি বস!",
+                actionLabel = "ম্যাপ",
+                behaviorHint = FeuBehavior.ENTERING_APP
+            )
+        }
+        if (containsAny(lower, "গুগলে", "ওয়েবে সার্চ", "সার্চ করো", "google search")) {
+            val query = text
+                .replace(Regex("গুগলে|গুগল|ওয়েবে|সার্চ করো|খোঁজো|google|search", RegexOption.IGNORE_CASE), "")
+                .trim()
+            if (query.isNotBlank()) {
+                device.searchWeb(query)
+                return CommandExecutionResult(
+                    handled = true,
+                    replyBn = "গুগলে $query খুঁজে দিচ্ছি বস!",
+                    actionLabel = "সার্চ",
+                    behaviorHint = FeuBehavior.ENTERING_APP
+                )
+            }
+        }
+
+        // 10g. Instant Offline Bengali Math Calculator
+        evaluateOfflineMath(text)?.let { mathReply ->
+            return CommandExecutionResult(
+                handled = true,
+                replyBn = mathReply,
+                actionLabel = "হিসাব",
+                behaviorHint = FeuBehavior.TALKING
+            )
+        }
 
         // 11. Alarm & Timer
         if (containsAny(lower, "অ্যালার্ম", "alarm")) {
@@ -508,6 +679,59 @@ class FeuCommandEngine(private val device: FeuDeviceController) {
                 CommandExecutionResult(true, reply, "স্ক্রিনশট")
             }
 
+            CommandActionType.MEDIA_PLAY_PAUSE -> {
+                device.sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                CommandExecutionResult(true, reply, "মিডিয়া")
+            }
+
+            CommandActionType.MEDIA_NEXT -> {
+                device.sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+                CommandExecutionResult(true, reply, "পরের গান")
+            }
+
+            CommandActionType.MEDIA_PREV -> {
+                device.sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                CommandExecutionResult(true, reply, "আগের গান")
+            }
+
+            CommandActionType.DEVICE_HEALTH -> {
+                CommandExecutionResult(true, device.getDeviceHealthBn(), "স্ট্যাটাস")
+            }
+
+            CommandActionType.MORNING_BRIEF -> {
+                CommandExecutionResult(true, device.getMorningBriefBn(), "আপডেট", behaviorHint = FeuBehavior.REACTING)
+            }
+
+            CommandActionType.NIGHT_MODE -> {
+                device.setBrightnessPercent(18)
+                device.setVolumePercent(15)
+                CommandExecutionResult(true, reply, "রাতের মোড", behaviorHint = FeuBehavior.SLEEPING)
+            }
+
+            CommandActionType.CLIPBOARD_READ -> {
+                CommandExecutionResult(true, device.readClipboardBn(), "ক্লিপবোর্ড", behaviorHint = FeuBehavior.PEEKING)
+            }
+
+            CommandActionType.QUICK_SETTINGS -> {
+                device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+                CommandExecutionResult(true, reply, "কুইক সেটিংস")
+            }
+
+            CommandActionType.LOCK_SCREEN -> {
+                device.performLockScreen()
+                CommandExecutionResult(true, reply, "লক", behaviorHint = FeuBehavior.SLEEPING)
+            }
+
+            CommandActionType.WEB_SEARCH -> {
+                device.searchWeb(cmd.actionTarget.ifBlank { "বাংলাদেশ" })
+                CommandExecutionResult(true, reply, "সার্চ", behaviorHint = FeuBehavior.ENTERING_APP)
+            }
+
+            CommandActionType.MAP_SEARCH -> {
+                device.searchMaps(cmd.actionTarget.ifBlank { "Dhaka" })
+                CommandExecutionResult(true, reply, "ম্যাপ", behaviorHint = FeuBehavior.ENTERING_APP)
+            }
+
             else -> CommandExecutionResult(
                 handled = true,
                 replyBn = reply,
@@ -515,6 +739,57 @@ class FeuCommandEngine(private val device: FeuDeviceController) {
                 behaviorHint = FeuBehavior.FUNNY_FACE
             )
         }
+    }
+
+    private fun evaluateOfflineMath(raw: String): String? {
+        val ascii = FeuDeviceController.toAsciiDigits(raw)
+            .replace("যোগ", "+")
+            .replace("বিয়োগ", "-")
+            .replace("বিয়োগ", "-")
+            .replace("গুণ", "*")
+            .replace("গুন", "*")
+            .replace("ভাগ", "/")
+            .replace("×", "*")
+            .replace("÷", "/")
+            .replace("এর", "pct_of")
+            .replace("শতাংশ", "%")
+            .replace("পার্সেন্ট", "%")
+            .replace("প্লাস", "+")
+            .replace("মাইনাস", "-")
+            .replace(Regex("\\s+x\\s+", RegexOption.IGNORE_CASE), " * ")
+
+        // Percentage pattern: e.g. "500 pct_of 20 %"
+        val pctRegex = Regex("(\\d+(?:\\.\\d+)?)\\s*pct_of\\s*(\\d+(?:\\.\\d+)?)\\s*%")
+        pctRegex.find(ascii)?.let { match ->
+            val base = match.groupValues[1].toDoubleOrNull() ?: return null
+            val pct = match.groupValues[2].toDoubleOrNull() ?: return null
+            val res = (base * pct) / 100.0
+            return "হিসাব করে দিলাম বস! উত্তর হলো ${formatNumberBn(res)}।"
+        }
+
+        // Standard binary math: e.g. "25 * 4", "100 + 250", "50 / 2"
+        val mathRegex = Regex("(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*/])\\s*(-?\\d+(?:\\.\\d+)?)")
+        val match = mathRegex.find(ascii) ?: return null
+        val a = match.groupValues[1].toDoubleOrNull() ?: return null
+        val op = match.groupValues[2]
+        val b = match.groupValues[3].toDoubleOrNull() ?: return null
+        val res = when (op) {
+            "+" -> a + b
+            "-" -> a - b
+            "*" -> a * b
+            "/" -> if (b == 0.0) return "বস, শূন্য দিয়ে ভাগ করা যায় না!" else a / b
+            else -> return null
+        }
+        return "হিসাব করে দিলাম বস! উত্তর হলো ${formatNumberBn(res)}।"
+    }
+
+    private fun formatNumberBn(value: Double): String {
+        val raw = if (value % 1.0 == 0.0) {
+            value.toLong().toString()
+        } else {
+            String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+        }
+        return FeuDeviceController.toBengaliDigits(raw)
     }
 
     private fun containsAny(text: String, vararg terms: String): Boolean =

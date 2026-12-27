@@ -21,6 +21,17 @@ object CommandActionType {
     const val GLOBAL_BACK = "GLOBAL_BACK"
     const val GLOBAL_HOME = "GLOBAL_HOME"
     const val SCREENSHOT = "SCREENSHOT"
+    const val MEDIA_PLAY_PAUSE = "MEDIA_PLAY_PAUSE"
+    const val MEDIA_NEXT = "MEDIA_NEXT"
+    const val MEDIA_PREV = "MEDIA_PREV"
+    const val DEVICE_HEALTH = "DEVICE_HEALTH"
+    const val MORNING_BRIEF = "MORNING_BRIEF"
+    const val NIGHT_MODE = "NIGHT_MODE"
+    const val CLIPBOARD_READ = "CLIPBOARD_READ"
+    const val QUICK_SETTINGS = "QUICK_SETTINGS"
+    const val LOCK_SCREEN = "LOCK_SCREEN"
+    const val WEB_SEARCH = "WEB_SEARCH"
+    const val MAP_SEARCH = "MAP_SEARCH"
 }
 
 @Entity(tableName = "custom_commands")

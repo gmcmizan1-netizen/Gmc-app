@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -87,7 +88,25 @@ private val actionChoices = listOf(
     CommandActionType.TIME to "সময় বলা",
     CommandActionType.BATTERY to "ব্যাটারি",
     CommandActionType.OPEN_URL to "লিংক খোলা",
-    CommandActionType.SCREENSHOT to "স্ক্রিনশট"
+    CommandActionType.SCREENSHOT to "স্ক্রিনশট",
+    CommandActionType.MEDIA_PLAY_PAUSE to "গান প্লে/পজ",
+    CommandActionType.MEDIA_NEXT to "পরের গান",
+    CommandActionType.MEDIA_PREV to "আগের গান",
+    CommandActionType.DEVICE_HEALTH to "ফোন স্ট্যাটাস",
+    CommandActionType.MORNING_BRIEF to "সকালের আপডেট",
+    CommandActionType.NIGHT_MODE to "রাতের মোড",
+    CommandActionType.CLIPBOARD_READ to "ক্লিপবোর্ড",
+    CommandActionType.QUICK_SETTINGS to "কুইক সেটিংস",
+    CommandActionType.LOCK_SCREEN to "স্ক্রিন লক",
+    CommandActionType.WEB_SEARCH to "গুগল সার্চ",
+    CommandActionType.MAP_SEARCH to "ম্যাপ সার্চ"
+)
+
+private val quickPresetCommands = listOf(
+    Triple("সকালের আপডেট", CommandActionType.MORNING_BRIEF, "শুভ দিন বস!"),
+    Triple("রাতের মোড", CommandActionType.NIGHT_MODE, "রাতের মোড চালু করে দিলাম বস!"),
+    Triple("পরের গান", CommandActionType.MEDIA_NEXT, "পরের গান চালিয়ে দিলাম!"),
+    Triple("স্টোরেজ কত", CommandActionType.DEVICE_HEALTH, "ফোনের অবস্থা চেক করছি বস!")
 )
 
 @Composable
@@ -98,7 +117,8 @@ fun CommandsScreen(
     onToggleCommand: (CustomCommandEntity) -> Unit,
     onDeleteCommand: (CustomCommandEntity) -> Unit,
     onRunCommand: (String) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    onExportCommands: () -> Unit = {}
 ) {
     var selectedSegment by remember { mutableIntStateOf(0) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -130,7 +150,18 @@ fun CommandsScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                if (selectedSegment == 1 && logs.isNotEmpty()) {
+                if (selectedSegment == 0 && customCommands.isNotEmpty()) {
+                    IconButton(
+                        onClick = onExportCommands,
+                        modifier = Modifier.testTag("export_commands_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = stringResource(R.string.cd_export_commands),
+                            tint = ElectricCyan
+                        )
+                    }
+                } else if (selectedSegment == 1 && logs.isNotEmpty()) {
                     IconButton(
                         onClick = onClearHistory,
                         modifier = Modifier.testTag("clear_history_button")
@@ -212,6 +243,30 @@ fun CommandsScreen(
                                         text = "উত্তর: $CREATOR_RESPONSE_BN",
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Quick free preset command chips
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "এক ট্যাপে নতুন ফ্রি কমান্ড যোগ করুন:",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ElectricCyan
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(quickPresetCommands) { (trigger, type, reply) ->
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { onAddCommand(trigger, type, "", reply) },
+                                        label = { Text("+ $trigger") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            labelColor = MaterialTheme.colorScheme.onSurface
+                                        )
                                     )
                                 }
                             }
@@ -487,16 +542,23 @@ private fun AddCustomCommandDialog(
                         )
                     }
                 }
-                if (selectedAction == CommandActionType.OPEN_APP || selectedAction == CommandActionType.OPEN_URL) {
+                if (
+                    selectedAction == CommandActionType.OPEN_APP ||
+                    selectedAction == CommandActionType.OPEN_URL ||
+                    selectedAction == CommandActionType.WEB_SEARCH ||
+                    selectedAction == CommandActionType.MAP_SEARCH
+                ) {
                     OutlinedTextField(
                         value = target,
                         onValueChange = { target = it },
                         label = {
                             Text(
-                                if (selectedAction == CommandActionType.OPEN_APP)
-                                    "অ্যাপের নাম (যেমন: whatsapp)"
-                                else
-                                    "ওয়েবসাইট লিংক"
+                                when (selectedAction) {
+                                    CommandActionType.OPEN_APP -> "অ্যাপের নাম (যেমন: whatsapp)"
+                                    CommandActionType.WEB_SEARCH -> "সার্চ করার বিষয়"
+                                    CommandActionType.MAP_SEARCH -> "জায়গার নাম (যেমন: ঢাকা)"
+                                    else -> "ওয়েবসাইট লিংক"
+                                }
                             )
                         },
                         singleLine = true,

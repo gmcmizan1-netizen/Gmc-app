@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
@@ -85,6 +86,11 @@ private fun FeuAppRoot(viewModel: FeuViewModel = viewModel()) {
     val expressionEmoji by viewModel.expressionEmoji.collectAsStateWithLifecycle()
     val enteringAppPackage by viewModel.enteringAppPackage.collectAsStateWithLifecycle()
     val torchOn by viewModel.torchOn.collectAsStateWithLifecycle()
+    val sosActive by viewModel.sosActive.collectAsStateWithLifecycle()
+    val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+    val aiMode by viewModel.aiMode.collectAsStateWithLifecycle()
+    val memoryTurnCount by viewModel.memoryTurnCount.collectAsStateWithLifecycle()
+    val selectedImage by viewModel.selectedImage.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
     val isWakeActive by viewModel.isWakeActive.collectAsStateWithLifecycle()
     val overlayRunning by viewModel.overlayRunning.collectAsStateWithLifecycle()
@@ -107,6 +113,12 @@ private fun FeuAppRoot(viewModel: FeuViewModel = viewModel()) {
     ) {
         viewModel.refreshPermissions()
         viewModel.startSingleVoiceListen()
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        viewModel.onImageSelected(uri)
     }
 
     val requestMicFlow = {
@@ -183,6 +195,11 @@ private fun FeuAppRoot(viewModel: FeuViewModel = viewModel()) {
                         isWakeActive = isWakeActive,
                         overlayRunning = overlayRunning,
                         torchOn = torchOn,
+                        sosActive = sosActive,
+                        telemetry = telemetry,
+                        aiMode = aiMode,
+                        memoryTurnCount = memoryTurnCount,
+                        selectedImage = selectedImage,
                         selectedVoiceLabel = selectedVoiceLabel,
                         onMicClick = {
                             if (permissions.micGranted) {
@@ -193,11 +210,33 @@ private fun FeuAppRoot(viewModel: FeuViewModel = viewModel()) {
                         },
                         onStopSpeak = viewModel::stopSpeaking,
                         onFeuTap = viewModel::onFeuTapped,
-                        onCommandSubmit = viewModel::processUserCommand,
+                        onCommandSubmit = { text ->
+                            if (selectedImage != null) {
+                                viewModel.analyzeSelectedImage(text)
+                            } else {
+                                viewModel.processUserCommand(text)
+                            }
+                        },
+                        onPickImage = {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onClearImage = viewModel::clearSelectedImage,
+                        onAnalyzeImage = { prompt -> viewModel.analyzeSelectedImage(prompt) },
+                        onCopyReply = viewModel::copyCurrentReply,
+                        onShareReply = viewModel::shareCurrentReply,
+                        onSelectAiMode = viewModel::selectAiMode,
+                        onClearMemory = viewModel::clearAiMemory,
+                        onRefreshTelemetry = { viewModel.refreshTelemetry(speakSummary = true) },
                         onToggleTorch = viewModel::toggleTorch,
+                        onToggleSos = viewModel::toggleSosFlash,
                         onQuickWifi = viewModel::quickWifi,
                         onQuickVolumeUp = viewModel::quickVolumeUp,
                         onQuickBattery = viewModel::quickBattery,
+                        onQuickMediaToggle = viewModel::quickMediaToggle,
+                        onQuickMorningBrief = viewModel::quickMorningBrief,
+                        onQuickNightMode = viewModel::quickNightMode,
                         onToggleOverlay = { viewModel.toggleOverlay(!overlayRunning) }
                     )
 
@@ -224,12 +263,15 @@ private fun FeuAppRoot(viewModel: FeuViewModel = viewModel()) {
                             viewModel.selectTab(FeuTab.HOME)
                             viewModel.processUserCommand(phrase)
                         },
-                        onClearHistory = viewModel::clearHistory
+                        onClearHistory = viewModel::clearHistory,
+                        onExportCommands = viewModel::exportCustomCommandsJson
                     )
 
                     FeuTab.SETTINGS -> SettingsScreen(
                         settings = settings,
                         permissions = permissions,
+                        telemetry = telemetry,
+                        sosActive = sosActive,
                         bengaliVoices = bengaliVoices,
                         selectedVoiceLabel = selectedVoiceLabel,
                         overlayRunning = overlayRunning,
@@ -242,7 +284,10 @@ private fun FeuAppRoot(viewModel: FeuViewModel = viewModel()) {
                         onUpdateSettings = viewModel::updateSettings,
                         onTestVoice = viewModel::testMaleVoice,
                         onToggleOverlay = viewModel::toggleOverlay,
-                        onToggleWakeWord = viewModel::toggleWakeWordListening
+                        onToggleWakeWord = viewModel::toggleWakeWordListening,
+                        onToggleSos = viewModel::toggleSosFlash,
+                        onRefreshTelemetry = { viewModel.refreshTelemetry(speakSummary = false) },
+                        onExportCommands = viewModel::exportCustomCommandsJson
                     )
                 }
             }

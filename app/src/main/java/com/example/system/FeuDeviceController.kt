@@ -2,6 +2,9 @@ package com.example.system
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -10,13 +13,20 @@ import android.graphics.Path
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
+import com.example.model.DeviceTelemetry
 import com.example.model.InstalledAppItem
 import com.example.service.FeuAccessibilityService
 import java.text.SimpleDateFormat
@@ -352,6 +362,178 @@ class FeuDeviceController(private val context: Context) {
         }
     }
 
+    fun performLockScreen(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+        } else {
+            false
+        }
+    }
+
+    fun sendMediaKey(keyCode: Int): Boolean {
+        return try {
+            val eventTime = SystemClock.uptimeMillis()
+            val downEvent = KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+            val upEvent = KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0)
+            audioManager.dispatchMediaKeyEvent(downEvent)
+            audioManager.dispatchMediaKeyEvent(upEvent)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Media key dispatch failed", e)
+            false
+        }
+    }
+
+    fun getDeviceTelemetry(): DeviceTelemetry {
+        val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val tempRaw = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+        val pct = if (level >= 0 && scale > 0) (level * 100) / scale else -1
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+
+        val stat = try {
+            StatFs(Environment.getDataDirectory().path)
+        } catch (_: Exception) {
+            null
+        }
+        val gbDiv = 1024f * 1024f * 1024f
+        val freeGb = stat?.let { (it.availableBlocksLong * it.blockSizeLong) / gbDiv } ?: 0f
+        val totalGb = stat?.let { (it.blockCountLong * it.blockSizeLong) / gbDiv } ?: 0f
+
+        val memInfo = ActivityManager.MemoryInfo()
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        am?.getMemoryInfo(memInfo)
+        val availRamMb = memInfo.availMem / (1024L * 1024L)
+        val totalRamMb = memInfo.totalMem / (1024L * 1024L)
+
+        val (netLabel, online) = getNetworkStatus()
+        return DeviceTelemetry(
+            batteryPercent = pct,
+            isCharging = charging,
+            batteryTempC = tempRaw / 10f,
+            freeStorageGb = freeGb,
+            totalStorageGb = totalGb,
+            availableRamMb = availRamMb,
+            totalRamMb = totalRamMb,
+            networkLabelBn = netLabel,
+            isOnline = online
+        )
+    }
+
+    private fun getNetworkStatus(): Pair<String, Boolean> {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return "অফলাইন" to false
+            val network = cm.activeNetwork ?: return "অফলাইন" to false
+            val caps = cm.getNetworkCapabilities(network) ?: return "অফলাইন" to false
+            when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "ওয়াইফাই" to true
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "মোবাইল ডাটা" to true
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ইথারনেট" to true
+                else -> "সংযুক্ত" to true
+            }
+        } catch (_: Exception) {
+            "অফলাইন" to false
+        }
+    }
+
+    fun getDeviceHealthBn(): String {
+        val t = getDeviceTelemetry()
+        val batt = if (t.batteryPercent >= 0) "${toBengaliDigits(t.batteryPercent.toString())}%" else "অজানা"
+        val temp = toBengaliDigits(String.format(Locale.US, "%.1f", t.batteryTempC))
+        val freeStor = toBengaliDigits(String.format(Locale.US, "%.1f", t.freeStorageGb))
+        val freeRam = toBengaliDigits(t.availableRamMb.toString())
+        return "বস, আপনার ফোনের অবস্থা: ব্যাটারি $batt (তাপমাত্রা $temp°C), ফ্রি স্টোরেজ $freeStor জিবি, ফ্রি র‍্যাম $freeRam এমবি, এবং নেটওয়ার্ক ${t.networkLabelBn}।"
+    }
+
+    fun getMorningBriefBn(): String {
+        val time = getCurrentTimeBn()
+        val date = getCurrentDateBn()
+        val t = getDeviceTelemetry()
+        val batt = if (t.batteryPercent >= 0) "${toBengaliDigits(t.batteryPercent.toString())} শতাংশ" else "ঠিক আছে"
+        val freeStor = toBengaliDigits(String.format(Locale.US, "%.1f", t.freeStorageGb))
+        return "শুভ দিন বস! $time $date ব্যাটারি $batt, ফ্রি স্টোরেজ $freeStor জিবি, নেটওয়ার্ক ${t.networkLabelBn}। বলুন আজ কী সাহায্য করবো?"
+    }
+
+    fun readClipboardBn(): String {
+        return try {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val text = cb?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+            if (text.isBlank()) {
+                "বস, আপনার ক্লিপবোর্ড এখন খালি আছে।"
+            } else {
+                val preview = if (text.length > 140) text.take(140) + "..." else text
+                "ক্লিপবোর্ডে লেখা আছে: $preview"
+            }
+        } catch (_: Exception) {
+            "ক্লিপবোর্ড পড়া যায়নি বস।"
+        }
+    }
+
+    fun copyToClipboard(text: String, label: String = "ফেউ উত্তর"): Boolean {
+        return try {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return false
+            cb.setPrimaryClip(ClipData.newPlainText(label, text))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun shareText(text: String, title: String = "ফেউ থেকে শেয়ার করুন"): Boolean {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(sendIntent, title).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(chooser)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Share text failed", e)
+            false
+        }
+    }
+
+    fun searchMaps(query: String): Boolean {
+        val encoded = Uri.encode(query)
+        val geoIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded"))
+        if (startSafeIntent(geoIntent)) return true
+        return openUrl("https://www.google.com/maps/search/?api=1&query=$encoded")
+    }
+
+    fun openSmsComposer(body: String = ""): Boolean {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
+            if (body.isNotBlank()) putExtra("sms_body", body)
+        }
+        return startSafeIntent(intent)
+    }
+
+    fun openHotspotSettings(): Boolean {
+        val candidates = listOf(
+            Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        return candidates.any { startSafeIntent(it) }
+    }
+
+    fun openBatterySaverSettings(): Boolean {
+        return startSafeIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) ||
+            startSafeIntent(Intent(Settings.ACTION_SETTINGS))
+    }
+
+    fun openStorageSettings(): Boolean {
+        return startSafeIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) ||
+            startSafeIntent(Intent(Settings.ACTION_SETTINGS))
+    }
+
     private fun startSafeIntent(intent: Intent): Boolean {
         return try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -368,6 +550,14 @@ class FeuDeviceController(private val context: Context) {
             val map = mapOf(
                 '0' to '০', '1' to '১', '2' to '২', '3' to '৩', '4' to '৪',
                 '5' to '৫', '6' to '৬', '7' to '৭', '8' to '৮', '9' to '৯'
+            )
+            return input.map { map[it] ?: it }.joinToString("")
+        }
+
+        fun toAsciiDigits(input: String): String {
+            val map = mapOf(
+                '০' to '0', '১' to '1', '২' to '2', '৩' to '3', '৪' to '4',
+                '৫' to '5', '৬' to '6', '৭' to '7', '৮' to '8', '৯' to '9'
             )
             return input.map { map[it] ?: it }.joinToString("")
         }

@@ -4,10 +4,14 @@ import android.Manifest
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,7 +22,9 @@ import com.example.data.FeuDatabase
 import com.example.data.FeuPreferences
 import com.example.data.FeuRepository
 import com.example.data.FeuSettings
+import com.example.model.AiMode
 import com.example.model.CREATOR_RESPONSE_BN
+import com.example.model.DeviceTelemetry
 import com.example.model.FeuBehavior
 import com.example.model.FeuTab
 import com.example.model.InstalledAppItem
@@ -129,8 +135,26 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
     private val _torchOn = MutableStateFlow(false)
     val torchOn: StateFlow<Boolean> = _torchOn.asStateFlow()
 
+    private val _sosActive = MutableStateFlow(false)
+    val sosActive: StateFlow<Boolean> = _sosActive.asStateFlow()
+
+    private val _telemetry = MutableStateFlow(deviceController.getDeviceTelemetry())
+    val telemetry: StateFlow<DeviceTelemetry> = _telemetry.asStateFlow()
+
+    private val _aiMode = MutableStateFlow(
+        AiMode.entries.firstOrNull { it.name == _settings.value.aiModeName } ?: AiMode.COMPANION
+    )
+    val aiMode: StateFlow<AiMode> = _aiMode.asStateFlow()
+
+    private val _memoryTurnCount = MutableStateFlow(0)
+    val memoryTurnCount: StateFlow<Int> = _memoryTurnCount.asStateFlow()
+
+    private val _selectedImage = MutableStateFlow<Bitmap?>(null)
+    val selectedImage: StateFlow<Bitmap?> = _selectedImage.asStateFlow()
+
     private var idleSleepJob: Job? = null
     private var emojiClearJob: Job? = null
+    private var sosJob: Job? = null
 
     private val tapQuips = listOf(
         "আরে ভাই, সুড়সুড়ি লাগে তো! হাহা!" to "😂",
@@ -198,7 +222,22 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshPermissions() {
         _permissions.value = readPermissions()
+        _telemetry.value = deviceController.getDeviceTelemetry()
         ttsManager.refreshAvailableVoicesAndApply()
+    }
+
+    fun refreshTelemetry(speakSummary: Boolean = false) {
+        viewModelScope.launch {
+            val t = withContext(Dispatchers.IO) { deviceController.getDeviceTelemetry() }
+            _telemetry.value = t
+            if (speakSummary) {
+                val msg = deviceController.getDeviceHealthBn()
+                _feuReplyText.value = msg
+                _feuReplySource.value = "OFFLINE"
+                _feuBehavior.value = FeuBehavior.TALKING
+                ttsManager.speak(msg, forceSpeak = false)
+            }
+        }
     }
 
     private fun readPermissions(): PermissionStatus = PermissionStatus(
@@ -385,6 +424,7 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
 
             val aiResult = aiRepository.askStreaming(
                 userMessage = input,
+                mode = _aiMode.value,
                 onPartial = { partial ->
                     _feuReplyText.value = partial
                     _feuBehavior.value = FeuBehavior.TALKING
@@ -395,12 +435,13 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
                 _feuReplyText.value = reply
                 _feuReplySource.value = "AI"
                 _feuBehavior.value = FeuBehavior.TALKING
+                _memoryTurnCount.value = aiRepository.memoryTurnCount()
                 showTempEmoji("😎", 2000L)
                 repository.addLog(
                     userInput = input,
                     assistantReply = reply,
                     source = "AI",
-                    actionLabel = "এআই উত্তর"
+                    actionLabel = _aiMode.value.labelBn
                 )
                 FeuOverlayService.notifyBubble(appContext, reply)
                 ttsManager.speak(reply, forceSpeak = false)
@@ -445,6 +486,185 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
         ttsManager.speak(msg, forceSpeak = false)
     }
     fun quickBattery() = processUserCommand("ব্যাটারি কত")
+
+    fun quickMediaToggle() = processUserCommand("গান প্লে করো")
+    fun quickMorningBrief() = processUserCommand("সকালের আপডেট")
+    fun quickNightMode() = processUserCommand("রাতের মোড")
+    fun quickDeviceHealth() = refreshTelemetry(speakSummary = true)
+
+    fun selectAiMode(mode: AiMode) {
+        _aiMode.value = mode
+        updateSettings { it.copy(aiModeName = mode.name) }
+        _feuReplyText.value = "বস, এখন আমি \"${mode.labelBn}\" মোডে আছি!"
+        _feuReplySource.value = "SYSTEM"
+        showTempEmoji("✨", 1500L)
+    }
+
+    fun clearAiMemory() {
+        aiRepository.clearMemory()
+        _memoryTurnCount.value = 0
+        _feuReplyText.value = "চ্যাট মেমোরি পরিষ্কার করে দিলাম বস! নতুন করে শুরু করুন।"
+        _feuReplySource.value = "SYSTEM"
+        Toast.makeText(appContext, "চ্যাট মেমোরি মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+    }
+
+    fun onImageSelected(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            val bitmap = withContext(Dispatchers.IO) { decodeScaledBitmap(uri, maxEdgePx = 1024) }
+            if (bitmap != null) {
+                _selectedImage.value = bitmap
+                _feuReplyText.value = "ছবি পেয়েছি বস! এখন ছবিটি নিয়ে প্রশ্ন লিখুন বা সেন্ড চাপুন।"
+                _feuReplySource.value = "SYSTEM"
+                showTempEmoji("📸", 1800L)
+            } else {
+                Toast.makeText(appContext, "ছবিটি পড়া যায়নি বস।", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun clearSelectedImage() {
+        _selectedImage.value = null
+    }
+
+    fun analyzeSelectedImage(prompt: String = "") {
+        val bitmap = _selectedImage.value ?: return
+        wakeUpCharacter()
+        _voiceState.value = VoiceState.PROCESSING
+        _feuReplyText.value = "ছবিটি ভালোভাবে দেখছি বস..."
+        _feuReplySource.value = "AI"
+        _feuBehavior.value = FeuBehavior.PEEKING
+
+        viewModelScope.launch {
+            val result = aiRepository.askWithImageStreaming(
+                userMessage = prompt.trim(),
+                bitmap = bitmap,
+                mode = _aiMode.value,
+                onPartial = { partial ->
+                    _feuReplyText.value = partial
+                    _feuBehavior.value = FeuBehavior.TALKING
+                }
+            )
+            result.onSuccess { reply ->
+                _feuReplyText.value = reply
+                _feuReplySource.value = "AI"
+                _feuBehavior.value = FeuBehavior.TALKING
+                _memoryTurnCount.value = aiRepository.memoryTurnCount()
+                _selectedImage.value = null
+                showTempEmoji("✨", 2000L)
+                repository.addLog(
+                    userInput = prompt.ifBlank { "[ছবি বিশ্লেষণ]" },
+                    assistantReply = reply,
+                    source = "AI",
+                    actionLabel = "ভিশন এআই"
+                )
+                FeuOverlayService.notifyBubble(appContext, reply)
+                ttsManager.speak(reply, forceSpeak = false)
+            }.onFailure { err ->
+                val errorMsg = "ছবি বিশ্লেষণ করা যায়নি বস। ইন্টারনেট সংযোগ চেক করুন।"
+                _feuReplyText.value = errorMsg
+                _feuReplySource.value = "SYSTEM"
+                _feuBehavior.value = FeuBehavior.IDLE
+                _voiceState.value = if (_isWakeActive.value) VoiceState.WAKE_LISTENING else VoiceState.IDLE
+                android.util.Log.e("FeuViewModel", "Vision analysis failed", err)
+            }
+        }
+    }
+
+    private fun decodeScaledBitmap(uri: Uri, maxEdgePx: Int): Bitmap? {
+        return try {
+            val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val source = ImageDecoder.createSource(appContext.contentResolver, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val maxDim = maxOf(info.size.width, info.size.height)
+                    if (maxDim > maxEdgePx) {
+                        val scale = maxEdgePx.toFloat() / maxDim.toFloat()
+                        decoder.setTargetSize(
+                            (info.size.width * scale).toInt().coerceAtLeast(1),
+                            (info.size.height * scale).toInt().coerceAtLeast(1)
+                        )
+                    }
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            } else {
+                appContext.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            } ?: return null
+
+            val maxDim = maxOf(raw.width, raw.height)
+            if (maxDim <= maxEdgePx) {
+                raw
+            } else {
+                val scale = maxEdgePx.toFloat() / maxDim.toFloat()
+                Bitmap.createScaledBitmap(
+                    raw,
+                    (raw.width * scale).toInt().coerceAtLeast(1),
+                    (raw.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("FeuViewModel", "Failed to decode selected image", e)
+            null
+        }
+    }
+
+    fun copyCurrentReply() {
+        val ok = deviceController.copyToClipboard(_feuReplyText.value)
+        Toast.makeText(
+            appContext,
+            if (ok) "উত্তর কপি হয়েছে" else "কপি করা যায়নি",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    fun shareCurrentReply() {
+        deviceController.shareText(_feuReplyText.value)
+    }
+
+    fun toggleSosFlash() {
+        if (_sosActive.value) {
+            sosJob?.cancel()
+            sosJob = null
+            _sosActive.value = false
+            deviceController.setTorch(false)
+            _torchOn.value = false
+            _feuReplyText.value = "এসওএস ফ্ল্যাশ বন্ধ করে দিলাম বস।"
+            return
+        }
+        _sosActive.value = true
+        _feuReplyText.value = "জরুরি এসওএস ফ্ল্যাশ চালু! বন্ধ করতে আবার ট্যাপ করুন।"
+        sosJob = viewModelScope.launch {
+            try {
+                while (_sosActive.value) {
+                    deviceController.setTorch(true)
+                    _torchOn.value = true
+                    delay(260L)
+                    deviceController.setTorch(false)
+                    _torchOn.value = false
+                    delay(260L)
+                }
+            } finally {
+                deviceController.setTorch(false)
+                _torchOn.value = false
+                _sosActive.value = false
+            }
+        }
+    }
+
+    fun exportCustomCommandsJson() {
+        val list = customCommands.value
+        val payload = buildString {
+            appendLine("ফেউ কাস্টম কমান্ড ব্যাকআপ (তৈরি করেছেন জিএমসি মিজান ভাই)")
+            appendLine("--------------------------------")
+            list.forEachIndexed { idx, cmd ->
+                appendLine("${idx + 1}. \"${cmd.triggerPhrase}\" → ${cmd.actionType} ${if (cmd.actionTarget.isNotBlank()) "(${cmd.actionTarget})" else ""}")
+                appendLine("   উত্তর: ${cmd.replyText}")
+            }
+        }
+        deviceController.shareText(payload, "ফেউ কমান্ড ব্যাকআপ শেয়ার করুন")
+    }
 
     // Custom Commands & Logs CRUD
     fun addCustomCommand(
@@ -566,6 +786,8 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        sosJob?.cancel()
+        if (_sosActive.value) deviceController.setTorch(false)
         voiceRecognizer.stopAll()
         ttsManager.shutdown()
     }
