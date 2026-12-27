@@ -1,0 +1,8 @@
+{
+  "name": "Remix ফেউ",
+  "description": "ফেউ — ভয়েস কমান্ড, অফলাইন কন্ট্রোল ও ডিসপ্লে ক্যারেক্টারসহ পার্সোনাল মোবাইল এআই এজেন্ট। তৈরি করেছেন জিএমসি মিজান ভাই।",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

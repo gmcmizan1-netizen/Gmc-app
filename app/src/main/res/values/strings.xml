@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">ফেউ</string>
+    <string name="creator_reply">জিএমসি মিজান ভাই আমাকে তৈরী করছে</string>
+    <string name="accessibility_service_label">ফেউ ফোন কন্ট্রোল</string>
+    <string name="accessibility_service_description">ভয়েস কমান্ড দিয়ে ব্যাক, হোম, রিসেন্টস, নোটিফিকেশন, স্ক্রল এবং স্ক্রিনশটের মতো সম্পূর্ণ মোবাইল কন্ট্রোল করতে ফেউ-কে এই অনুমতি দিন।</string>
+    <string name="overlay_notification_channel">ফেউ স্ক্রিন সঙ্গী</string>
+    <string name="overlay_notification_title">ফেউ স্ক্রিনে হাঁটাহাঁটি করছে</string>
+    <string name="overlay_notification_text">ট্যাপ করে কন্ট্রোল হাব খুলুন অথবা ফেউ-কে ডাকুন</string>
+    <string name="voice_notification_channel">ফেউ ভয়েস লিসেনার</string>
+    <string name="voice_notification_title">ফেউ আপনার কণ্ঠস্বর শুনছে</string>
+    <string name="voice_notification_text">ওয়েক ওয়ার্ড বলুন — যেমন: ফেউ</string>
+    <string name="action_stop">বন্ধ করুন</string>
+    <string name="tab_home">হোম</string>
+    <string name="tab_stage">মঞ্চ</string>
+    <string name="tab_commands">কমান্ড</string>
+    <string name="tab_settings">সেটিংস</string>
+    <string name="cd_feu_character">ফেউ ক্যারেক্টার</string>
+    <string name="cd_mic_button">ভয়েস কমান্ড শুনুন</string>
+    <string name="cd_send_command">কমান্ড পাঠান</string>
+    <string name="cd_add_command">নতুন কাস্টম কমান্ড যোগ করুন</string>
+    <string name="cd_delete_command">কমান্ড মুছে ফেলুন</string>
+    <string name="cd_open_app">অ্যাপ খুলুন</string>
+    <string name="cd_stop_speaking">কথা থামান</string>
+    <string name="cd_clear_history">ইতিহাস পরিষ্কার করুন</string>
+</resources>
