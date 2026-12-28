@@ -1,5 +1,6 @@
 package com.example.voice
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -31,6 +32,10 @@ class FeuVoiceRecognizer(
     private var continuousWakeMode = false
     private var activeCommandMode = false
     private var isRestartScheduled = false
+
+    // Error 12/13 (language not supported) হলে পরের ভাষা দিয়ে চেষ্টা করা হয়
+    private val languages = listOf("bn-BD", "bn-IN")
+    private var languageIndex = 0
 
     private val _isListening = MutableStateFlow(false)
     val isListening: StateFlow<Boolean> = _isListening.asStateFlow()
@@ -110,7 +115,7 @@ class FeuVoiceRecognizer(
         }
 
         try {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext).apply {
+            recognizer = createRecognizer().apply {
                 setRecognitionListener(listener)
             }
 
@@ -119,11 +124,12 @@ class FeuVoiceRecognizer(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languages[languageIndex])
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languages[languageIndex])
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
+                // অফলাইন বাংলা প্যাক না থাকলে error 12 আসে, তাই অনলাইন ব্যবহার
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             }
 
@@ -137,6 +143,27 @@ class FeuVoiceRecognizer(
             } else {
                 onErrorMessage("মাইক্রোফোন চালু করা যায়নি। অনুমতি চেক করুন।")
             }
+        }
+    }
+
+    // ফোনে Google-এর স্পিচ সেবা থাকলে সেটাই ব্যবহার করা হয়
+    private fun createRecognizer(): SpeechRecognizer {
+        val appContext = context.applicationContext
+        val google = appContext.packageManager
+            .queryIntentServices(Intent("android.speech.RecognitionService"), 0)
+            .map { it.serviceInfo }
+            .filter {
+                it.packageName == "com.google.android.googlequicksearchbox" ||
+                    it.packageName == "com.google.android.tts"
+            }
+            .minByOrNull { if (it.packageName == "com.google.android.googlequicksearchbox") 0 else 1 }
+        return if (google != null) {
+            SpeechRecognizer.createSpeechRecognizer(
+                appContext,
+                ComponentName(google.packageName, google.name)
+            )
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(appContext)
         }
     }
 
@@ -164,6 +191,16 @@ class FeuVoiceRecognizer(
             _isListening.value = false
             _audioLevel.value = 0f
             val shouldRestart = continuousWakeMode && !activeCommandMode
+            // 12 = ভাষা সমর্থিত নয়, 13 = ভাষা ডাউনলোড নেই
+            if ((error == 12 || error == 13) && languageIndex < languages.lastIndex) {
+                languageIndex++
+                mainHandler.postDelayed({
+                    if (activeCommandMode || continuousWakeMode) {
+                        startInternal(preferOffline = false)
+                    }
+                }, 300L)
+                return
+            }
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
