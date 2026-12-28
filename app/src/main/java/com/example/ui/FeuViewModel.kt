@@ -561,7 +561,7 @@ class FeuViewModel(application: Application) : AndroidViewModel(application) {
                 FeuOverlayService.notifyBubble(appContext, reply)
                 ttsManager.speak(reply, forceSpeak = false)
             }.onFailure { err ->
-                val errorMsg = "ছবি বিশ্লেষণ করা যায়নি বস। ইন্টারনেট সংযোগ চেক করুন।"
+                val errorMsg = "AI error: ${err.javaClass.simpleName} ${err.message?.take(250)}"
                 _feuReplyText.value = errorMsg
                 _feuReplySource.value = "SYSTEM"
                 _feuBehavior.value = FeuBehavior.IDLE
