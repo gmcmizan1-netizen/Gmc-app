@@ -199,7 +199,7 @@ class FeuVoiceRecognizer(
                 else -> {
                     if (activeCommandMode) {
                         activeCommandMode = false
-                        onErrorMessage("ভয়েস বুঝতে সমস্যা হয়েছে, আবার বলুন।")
+                        onErrorMessage("ভয়েস বুঝতে সমস্যা হয়েছে (কোড $error), আবার বলুন।")
                     }
                     if (continuousWakeMode) scheduleRestart(1200L)
                 }
